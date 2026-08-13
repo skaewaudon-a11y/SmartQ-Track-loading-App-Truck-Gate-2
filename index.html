@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>ลงทะเบียนรถเข้า — Guard Station</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+/* ══ RESET & BASE ══ */
+:root{
+  --primary:#003461; --primary-dark:#001f3f; --primary-light:#e6eeff;
+  --accent:#fe6b00; --success:#16a34a; --success-light:#dcfce7;
+  --error:#dc2626; --error-light:#fee2e2;
+  --border:#e2e8f0; --text:#1e293b; --muted:#64748b;
+  --bg:#f0f4f8; --card:#ffffff;
+  --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.06);
+  --shadow-lg:0 8px 32px rgba(0,0,0,.14);
+  --radius:14px; --radius-sm:10px;
+
+  /* ── Touch-safe sizes ── */
+  --input-h:52px;      /* min 48px for touch */
+  --pill-h:56px;
+}
+*{margin:0;padding:0;box-sizing:border-box;
+  font-family:'Sarabun',sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;
+}
+html{font-size:16px;}
+body{
+  min-height:100vh;background:var(--bg);color:var(--text);
+  /* prevent horizontal scroll on mobile */
+  overflow-x:hidden;
+}
+.material-symbols-outlined{
+  font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;
+  font-family:'Material Symbols Outlined'!important;
+  vertical-align:middle;
+  /* prevent shrink on small screens */
+  flex-shrink:0;
+}
+
+/* ══ TOPBAR ══ */
+.topbar{
+  background:linear-gradient(90deg,#001f3f,#003461,#004c8c);
+  color:#fff;
+  padding:0 16px;
+  height:56px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+  box-shadow:0 2px 16px rgba(0,0,0,.3);
+  border-bottom:2px solid var(--accent);
+}
+@media(min-width:480px){.topbar{padding:0 20px;height:60px;}}
+.topbar-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.topbar-logo{font-size:17px;font-weight:900;letter-spacing:-.5px;white-space:nowrap;}
+@media(min-width:360px){.topbar-logo{font-size:19px;}}
+.topbar-logo span{color:var(--accent);}
+.topbar-sub{font-size:10px;opacity:.6;font-weight:400;margin-top:1px;white-space:nowrap;}
+@media(min-width:360px){.topbar-sub{font-size:11px;}}
+
+/* FB Badge */
+.fb-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:10px;font-weight:700;padding:4px 10px;
+  border-radius:99px;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);
+  white-space:nowrap;flex-shrink:0;
+}
+@media(min-width:360px){.fb-badge{font-size:11px;gap:6px;padding:4px 12px;}}
+.fb-badge.connected{background:rgba(22,163,74,.2);border-color:rgba(22,163,74,.4);color:#86efac;}
+.fb-badge.disconnected{background:rgba(220,38,38,.2);border-color:rgba(220,38,38,.4);color:#fca5a5;}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block;flex-shrink:0;}
+.dot.pulse{animation:pulse-dot 1.5s infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ══ PAGE WRAPPER ══ */
+.page{
+  max-width:600px;margin:0 auto;
+  padding:14px 12px 56px;
+}
+@media(min-width:400px){.page{padding:16px 14px 56px;}}
+@media(min-width:480px){.page{padding:20px 16px 64px;}}
+@media(min-width:640px){.page{padding:28px 24px 72px;}}
+
+/* ══ QUEUE HERO ══ */
+.queue-hero{
+  background:linear-gradient(135deg,var(--primary-dark),var(--primary));
+  border-radius:var(--radius);padding:16px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:14px;position:relative;overflow:hidden;
+  box-shadow:0 4px 20px rgba(0,52,97,.3);
+}
+@media(min-width:400px){.queue-hero{padding:18px 20px;margin-bottom:16px;}}
+@media(min-width:480px){.queue-hero{padding:20px 24px;margin-bottom:20px;}}
+.queue-hero::before{content:'';position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.04);pointer-events:none;}
+.queue-hero-label{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:3px;}
+@media(min-width:360px){.queue-hero-label{font-size:11px;}}
+.queue-hero-num{font-size:48px;font-weight:900;color:#fff;line-height:1;letter-spacing:-2px;}
+@media(min-width:360px){.queue-hero-num{font-size:52px;}}
+@media(min-width:480px){.queue-hero-num{font-size:56px;}}
+.queue-hero-sub{font-size:11px;color:rgba(255,255,255,.45);margin-top:3px;}
+.queue-hero-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(254,107,0,.18);border:1px solid rgba(254,107,0,.35);
+  color:#fb923c;font-size:10px;font-weight:800;padding:4px 10px;border-radius:99px;
+}
+@media(min-width:360px){.queue-hero-tag{font-size:11px;padding:4px 12px;}}
+
+/* ══ CARD ══ */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:visible;margin-bottom:12px;}
+@media(min-width:400px){.card{margin-bottom:14px;border-radius:16px;}}
+@media(min-width:480px){.card{margin-bottom:16px;}}
+.card-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+@media(min-width:400px){.card-header{padding:14px 18px;}}
+@media(min-width:480px){.card-header{padding:14px 20px;}}
+.card-header-icon{
+  width:34px;height:34px;border-radius:10px;
+  background:var(--primary-light);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+@media(min-width:400px){.card-header-icon{width:36px;height:36px;}}
+.card-header-icon .material-symbols-outlined{font-size:18px;color:var(--primary);}
+@media(min-width:400px){.card-header-icon .material-symbols-outlined{font-size:20px;}}
+.card-title{font-size:13px;font-weight:800;color:var(--primary);}
+@media(min-width:400px){.card-title{font-size:14px;}}
+.card-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+@media(min-width:360px){.card-sub{font-size:11px;}}
+.card-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px;}
+@media(min-width:400px){.card-body{padding:15px 18px;gap:13px;}}
+@media(min-width:480px){.card-body{padding:16px 20px;gap:14px;}}
+
+/* ══ FIELDS ══ */
+.field{display:flex;flex-direction:column;gap:5px;position:relative;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(min-width:400px){.field-row{gap:12px;}}
+.field label{
+  font-size:10px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.8px;
+  display:flex;align-items:center;gap:4px;
+}
+@media(min-width:360px){.field label{font-size:11px;}}
+.req{color:var(--error);font-size:13px;line-height:1;}
+
+/* ── Input ── */
+.finput{
+  height:var(--input-h);
+  padding:0 14px;
+  border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);
+  font-size:15px;
+  font-family:'Sarabun',sans-serif;
+  color:var(--text);
+  background:#fff;
+  outline:none;
+  width:100%;
+  /* iOS fix */
+  -webkit-appearance:none;
+  appearance:none;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+  /* prevent zoom on iOS (font-size >= 16px) */
+}
+@media(min-width:400px){.finput{font-size:16px;}}
+.finput:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,52,97,.08);}
+.finput::placeholder{color:#cbd5e1;font-size:14px;}
+@media(min-width:400px){.finput::placeholder{font-size:15px;}}
+.finput.autofilled{border-color:var(--success)!important;background:#f0fdf4!important;box-shadow:0 0 0 3px rgba(22,163,74,.08)!important;}
+.finput.has-error{border-color:var(--error)!important;box-shadow:0 0 0 3px rgba(220,38,38,.07)!important;}
+
+/* ── Field hint ── */
+.field-hint{font-size:11px;font-weight:600;color:var(--error);display:none;align-items:center;gap:3px;margin-top:1px;}
+.field-hint.show{display:flex;}
+
+/* ══ AUTOCOMPLETE ══ */
+.ac-wrap{position:relative;}
+.ac-drop{
+  position:absolute;top:calc(100% + 3px);left:0;right:0;
+  z-index:300;background:#fff;
+  border:1.5px solid var(--primary);border-radius:var(--radius-sm);
+  box-shadow:0 8px 28px rgba(0,52,97,.18);
+  max-height:220px;overflow-y:auto;display:none;
+  /* smooth scroll on iOS */
+  -webkit-overflow-scrolling:touch;
+}
+.ac-drop.open{display:block;}
+.ac-drop::-webkit-scrollbar{width:4px;}
+.ac-drop::-webkit-scrollbar-thumb{background:#e2e8f0;border-radius:2px;}
+.ac-item{
+  padding:12px 14px;cursor:pointer;
+  font-size:14px;font-weight:600;color:var(--text);
+  transition:background .1s;
+  display:flex;align-items:center;gap:8px;
+  border-bottom:1px solid #f1f5f9;
+  /* touch target */
+  min-height:48px;
+}
+.ac-item:last-child{border-bottom:none;}
+.ac-item:hover,.ac-item.hi{background:#f0f7ff;}
+.ac-item mark{background:none;color:var(--primary);font-weight:800;}
+.ac-item .ac-sub{font-size:11px;color:var(--muted);margin-left:auto;font-weight:500;white-space:nowrap;}
+.ac-item .material-symbols-outlined{font-size:15px;color:var(--muted);}
+
+/* ══ AUTOFILL BANNER ══ */
+.autofill-banner{
+  display:none;align-items:center;gap:8px;
+  background:var(--success-light);
+  border:1px solid rgba(22,163,74,.25);
+  border-radius:var(--radius-sm);
+  padding:10px 14px;font-size:12px;font-weight:700;color:var(--success);
+}
+.autofill-banner.show{display:flex;animation:fadeUp .3s ease;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.autofill-banner button{
+  margin-left:auto;background:none;border:none;cursor:pointer;
+  color:inherit;font-size:11px;font-weight:700;
+  font-family:'Sarabun',sans-serif;
+  display:flex;align-items:center;gap:3px;
+  opacity:.7;padding:4px 0;
+  /* touch target */
+  min-height:36px;
+}
+
+/* ══ PURPOSE PILLS ══ */
+.purpose-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(min-width:400px){.purpose-grid{gap:12px;}}
+.purpose-pill{
+  padding:14px 10px;
+  border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);
+  cursor:pointer;transition:all .15s;
+  text-align:center;font-size:14px;font-weight:700;color:var(--muted);
+  background:#fafbfc;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  user-select:none;
+  /* touch target */
+  min-height:var(--pill-h);
+}
+@media(min-width:400px){.purpose-pill{font-size:15px;padding:14px 12px;}}
+.purpose-pill:active{transform:scale(.97);}
+.purpose-pill .material-symbols-outlined{font-size:24px;}
+.purpose-pill:hover{border-color:#0369a1;color:#0369a1;background:#f0f9ff;}
+.purpose-pill.selected.receive{border-color:#0369a1;background:#0369a1;color:#fff;}
+.purpose-pill.selected.deliver{border-color:var(--success);background:var(--success);color:#fff;}
+.purpose-pill .sub{font-size:10px;font-weight:600;opacity:.7;}
+@media(min-width:360px){.purpose-pill .sub{font-size:11px;}}
+
+/* ══ AREA GRID ══ */
+.area-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(min-width:400px){.area-grid{gap:10px;}}
+.area-pill{
+  padding:12px 10px;
+  border:1.5px solid var(--border);border-radius:var(--radius-sm);
+  cursor:pointer;transition:all .15s;
+  display:flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:600;color:var(--muted);
+  background:#fafbfc;user-select:none;
+  /* touch target */
+  min-height:48px;
+}
+@media(min-width:400px){.area-pill{font-size:13px;padding:12px 12px;}}
+@media(min-width:480px){.area-pill{font-size:14px;}}
+.area-pill:active{transform:scale(.97);}
+.area-pill:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-light);}
+.area-pill.selected{border-color:var(--primary);background:var(--primary);color:#fff;}
+.area-pill.selected .material-symbols-outlined{color:#fff;}
+.area-pill .material-symbols-outlined{font-size:18px;}
+
+/* ══ SUBMIT BUTTON ══ */
+.btn-submit{
+  width:100%;
+  height:56px;
+  border:none;border-radius:var(--radius);
+  background:linear-gradient(135deg,var(--primary),#004c8c);
+  color:#fff;font-size:16px;font-weight:900;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all .18s;letter-spacing:-.3px;
+  box-shadow:0 4px 16px rgba(0,52,97,.35);
+  margin-top:4px;
+  /* touch friendly */
+  -webkit-appearance:none;
+}
+@media(min-width:400px){.btn-submit{height:58px;font-size:17px;}}
+@media(min-width:480px){.btn-submit{height:60px;}}
+.btn-submit:hover:not([disabled]){background:linear-gradient(135deg,#004b87,#005fa3);transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,52,97,.4);}
+.btn-submit:active:not([disabled]){transform:translateY(0);}
+.btn-submit[disabled]{opacity:.6;cursor:not-allowed;}
+.btn-submit .material-symbols-outlined{font-size:22px;}
+
+/* ══ NOTE FIELD (full width textarea alternative) ══ */
+.fnote{
+  height:var(--input-h);
+  padding:0 14px;
+  border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);
+  font-size:15px;font-family:'Sarabun',sans-serif;
+  color:var(--text);background:#fff;outline:none;width:100%;
+  -webkit-appearance:none;appearance:none;
+  transition:border-color .2s,box-shadow .2s;
+}
+@media(min-width:400px){.fnote{font-size:16px;}}
+.fnote:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,52,97,.08);}
+.fnote::placeholder{color:#cbd5e1;font-size:14px;}
+
+/* ══ TOAST ══ */
+#toast{
+  position:fixed;bottom:20px;left:50%;
+  transform:translateX(-50%) translateY(60px);
+  z-index:999;display:flex;align-items:center;gap:10px;
+  padding:12px 20px;border-radius:var(--radius);
+  font-size:14px;font-weight:700;color:#fff;
+  box-shadow:var(--shadow-lg);opacity:0;
+  transition:all .35s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;
+  /* prevent edge overflow */
+  max-width:calc(100vw - 32px);
+  white-space:nowrap;
+}
+@media(min-width:480px){#toast{bottom:24px;}}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.success{background:#16a34a;}
+#toast.error{background:#dc2626;}
+#toast.info{background:#0369a1;}
+
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.spinning{animation:spin 1s linear infinite;display:inline-block;}
+
+/* ══ SAFE AREA (iPhone notch) ══ */
+@supports(padding:env(safe-area-inset-bottom)){
+  .page{padding-bottom:calc(56px + env(safe-area-inset-bottom));}
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="material-symbols-outlined" style="font-size:24px;color:var(--accent);">local_shipping</span>
+    <div>
+      <div class="topbar-logo">Logistics <span>Queue</span></div>
+      <div class="topbar-sub">Guard Station · ลงทะเบียนรถเข้า</div>
+    </div>
+  </div>
+  <div id="fb-badge" class="fb-badge">
+    <span class="dot pulse" id="fb-dot"></span>
+    <span id="fb-text">เชื่อมต่อ...</span>
+  </div>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- QUEUE HERO -->
+  <div class="queue-hero">
+    <div>
+      <div class="queue-hero-label">คิวถัดไป</div>
+      <div class="queue-hero-num" id="next-num">–</div>
+      <div class="queue-hero-sub">ออกให้รถคันถัดไปอัตโนมัติ</div>
+    </div>
+    <div style="text-align:right;">
+      <div class="queue-hero-tag">
+        <span class="material-symbols-outlined" style="font-size:13px;">tag</span>Queue #
+      </div>
+      <div style="margin-top:10px;font-size:10px;color:rgba(255,255,255,.35);">Realtime · Firebase</div>
+    </div>
+  </div>
+
+  <!-- CARD 1: ข้อมูลรถ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-icon"><span class="material-symbols-outlined">directions_car</span></div>
+      <div>
+        <div class="card-title">ข้อมูลรถและผู้ขับ</div>
+        <div class="card-sub">กรอกทะเบียนเพื่อดึงข้อมูลเดิมอัตโนมัติ</div>
+      </div>
+    </div>
+    <div class="card-body">
+
+      <!-- ทะเบียน + จังหวัด -->
+      <div class="field-row">
+        <div class="field">
+          <label>
+            <span class="material-symbols-outlined" style="font-size:12px;">pin</span>
+            ทะเบียน <span class="req">*</span>
+          </label>
+          <div class="ac-wrap">
+            <input id="f-plate" class="finput" type="text"
+              placeholder="80-8752"
+              autocomplete="off"
+              inputmode="text"
+              oninput="onPlateInput()"
+              onfocus="onPlateFocus()"
+              onblur="scheduleClose('plate-drop')"
+              onkeydown="acKey(event,'plate')"/>
+            <div class="ac-drop" id="plate-drop"></div>
+          </div>
+          <div class="field-hint" id="hint-plate">
+            <span class="material-symbols-outlined" style="font-size:12px;">error</span>กรุณากรอกทะเบียน
+          </div>
+        </div>
+        <div class="field">
+          <label>
+            <span class="material-symbols-outlined" style="font-size:12px;">location_on</span>
+            จังหวัด <span class="req">*</span>
+          </label>
+          <div class="ac-wrap">
+            <input id="f-province" class="finput" type="text"
+              placeholder="ค้นหา..."
+              autocomplete="off"
+              inputmode="text"
+              oninput="onProvinceInput()"
+              onfocus="onProvinceFocus()"
+              onblur="scheduleClose('prov-drop')"
+              onkeydown="acKey(event,'province')"/>
+            <div class="ac-drop" id="prov-drop"></div>
+          </div>
+          <div class="field-hint" id="hint-province">
+            <span class="material-symbols-outlined" style="font-size:12px;">error</span>กรุณากรอกจังหวัด
+          </div>
+        </div>
+      </div>
+
+      <!-- Autofill banner -->
+      <div class="autofill-banner" id="autofill-banner">
+        <span class="material-symbols-outlined" style="font-size:16px;">auto_awesome</span>
+        <span id="autofill-text">เติมข้อมูลจากประวัติอัตโนมัติ</span>
+        <button onclick="clearAutofill()">
+          <span class="material-symbols-outlined" style="font-size:14px;">close</span>ล้าง
+        </button>
+      </div>
+
+      <!-- คนขับ + บริษัท -->
+      <div class="field-row">
+        <div class="field">
+          <label>
+            <span class="material-symbols-outlined" style="font-size:12px;">person</span>
+            คนขับ <span class="req">*</span>
+          </label>
+          <input id="f-driver" class="finput" type="text"
+            placeholder="ชื่อ-นามสกุล"
+            inputmode="text"
+            oninput="clearErr('f-driver','hint-driver');this.classList.remove('autofilled');"/>
+          <div class="field-hint" id="hint-driver">
+            <span class="material-symbols-outlined" style="font-size:12px;">error</span>กรุณากรอกชื่อคนขับ
+          </div>
+        </div>
+        <div class="field">
+          <label>
+            <span class="material-symbols-outlined" style="font-size:12px;">business</span>
+            บริษัท
+          </label>
+          <input id="f-company" class="finput" type="text"
+            placeholder="ชื่อบริษัท (ถ้ามี)"
+            inputmode="text"
+            oninput="this.classList.remove('autofilled');"/>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CARD 2: วัตถุประสงค์ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-icon"><span class="material-symbols-outlined">swap_vert</span></div>
+      <div>
+        <div class="card-title">วัตถุประสงค์</div>
+        <div class="card-sub">เลือกประเภทงานของรถคันนี้</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="purpose-grid">
+        <div class="purpose-pill receive" id="p-receive" onclick="selectPurpose('receive')">
+          <span class="material-symbols-outlined">download</span>
+          รับของ
+          <span class="sub">Receiving</span>
+        </div>
+        <div class="purpose-pill deliver" id="p-deliver" onclick="selectPurpose('deliver')">
+          <span class="material-symbols-outlined">upload</span>
+          ส่งของ
+          <span class="sub">Delivery</span>
+        </div>
+      </div>
+      <div class="field-hint" id="hint-purpose">
+        <span class="material-symbols-outlined" style="font-size:12px;">error</span>กรุณาเลือกวัตถุประสงค์
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 3: พื้นที่ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-header-icon"><span class="material-symbols-outlined">warehouse</span></div>
+      <div>
+        <div class="card-title">พื้นที่ปลายทาง</div>
+        <div class="card-sub">เลือกพื้นที่ที่รถต้องเข้าไป</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="area-grid">
+        <div class="area-pill" data-area="Receiving P#1" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">inbox</span>Receiving P#1
+        </div>
+        <div class="area-pill" data-area="Receiving P#5" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">inbox</span>Receiving P#5
+        </div>
+        <div class="area-pill" data-area="Staging P#4" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">inventory_2</span>Staging P#4
+        </div>
+        <div class="area-pill" data-area="Shipping P#3" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">outbox</span>Shipping P#3
+        </div>
+        <div class="area-pill" data-area="ศุลกากร" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">account_balance</span>ศุลกากร
+        </div>
+        <div class="area-pill" data-area="พื้นที่อื่น" onclick="selectArea(this)">
+          <span class="material-symbols-outlined">more_horiz</span>พื้นที่อื่นๆ
+        </div>
+      </div>
+      <div class="field-hint" id="hint-area">
+        <span class="material-symbols-outlined" style="font-size:12px;">error</span>กรุณาเลือกพื้นที่ปลายทาง
+      </div>
+    </div>
+  </div>
+
+  <!-- CARD 4: หมายเหตุ + Submit -->
+  <div class="card">
+    <div class="card-body">
+      <div class="field">
+        <label>
+          <span class="material-symbols-outlined" style="font-size:12px;">notes</span>
+          หมายเหตุเพิ่มเติม
+        </label>
+        <input id="f-note" class="fnote" type="text"
+          placeholder="ข้อมูลเพิ่มเติม (ไม่บังคับ)"
+          inputmode="text"/>
+      </div>
+      <button class="btn-submit" id="submit-btn" onclick="registerTruck()">
+        <span class="material-symbols-outlined">add_circle</span>
+        ลงทะเบียน &amp; ออกบัตรคิว
+      </button>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<!-- TOAST -->
+<div id="toast">
+  <span class="material-symbols-outlined" id="toast-icon">check_circle</span>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// FIREBASE CONFIG
+// ════════════════════════════════════════════
+var FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyAoOTx0rrzqZ-V2t9QE6FhQQl5dcL81GZc",
+  authDomain:        "smart-logistics-system-v1.firebaseapp.com",
+  databaseURL:       "https://smart-logistics-system-v1-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "smart-logistics-system-v1",
+  storageBucket:     "smart-logistics-system-v1.appspot.com",
+  messagingSenderId: "255204464932",
+  appId:             "1:255204464932:web:c0e032f51866ae4e017bb1"
+};
+
+// ════════════════════════════════════════════
+// 77 PROVINCES
+// ════════════════════════════════════════════
+var PROVINCES = [
+  'กรุงเทพมหานคร','กระบี่','กาญจนบุรี','กาฬสินธุ์','กำแพงเพชร',
+  'ขอนแก่น','จันทบุรี','ฉะเชิงเทรา','ชลบุรี','ชัยนาท',
+  'ชัยภูมิ','ชุมพร','เชียงราย','เชียงใหม่','ตรัง','ตราด','ตาก',
+  'นครนายก','นครปฐม','นครพนม','นครราชสีมา','นครศรีธรรมราช',
+  'นครสวรรค์','นนทบุรี','นราธิวาส','น่าน','บึงกาฬ','บุรีรัมย์',
+  'ปทุมธานี','ประจวบคีรีขันธ์','ปราจีนบุรี','ปัตตานี',
+  'พระนครศรีอยุธยา','พะเยา','พังงา','พัทลุง','พิจิตร','พิษณุโลก',
+  'เพชรบุรี','เพชรบูรณ์','แพร่','ภูเก็ต','มหาสารคาม','มุกดาหาร',
+  'แม่ฮ่องสอน','ยโสธร','ยะลา','ร้อยเอ็ด','ระนอง','ระยอง',
+  'ราชบุรี','ลพบุรี','ลำปาง','ลำพูน','เลย','ศรีสะเกษ','สกลนคร',
+  'สงขลา','สตูล','สมุทรปราการ','สมุทรสงคราม','สมุทรสาคร',
+  'สระแก้ว','สระบุรี','สิงห์บุรี','สุโขทัย','สุพรรณบุรี',
+  'สุราษฎร์ธานี','สุรินทร์','หนองคาย','หนองบัวลำภู','อ่างทอง',
+  'อำนาจเจริญ','อุดรธานี','อุตรดิตถ์','อุทัยธานี','อุบลราชธานี'
+];
+
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+var db = null;
+var queueData = {};
+var plateHistory = {};
+var selectedPurpose = '';
+var selectedArea = '';
+var isReady = false;
+var plateAcItems = [];
+var provinceAcItems = [];
+var plateAcIdx = -1;
+var provinceAcIdx = -1;
+var closeTimers = {};
+
+// ════════════════════════════════════════════
+// FIREBASE INIT — ไม่สนใจ file:// warning
+// ════════════════════════════════════════════
+try {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db = firebase.database();
+
+  db.ref('.info/connected').on('value', function(snap) {
+    var badge = document.getElementById('fb-badge');
+    var dot   = document.getElementById('fb-dot');
+    var txt   = document.getElementById('fb-text');
+    if (snap.val()) {
+      badge.className = 'fb-badge connected';
+      dot.className   = 'dot';
+      txt.textContent = 'Connected';
+      isReady = true;
+      startListener();
+    } else {
+      badge.className = 'fb-badge disconnected';
+      dot.className   = 'dot pulse';
+      txt.textContent = 'Offline';
+      isReady = false;
+    }
+  });
+} catch(e) {
+  showToast('Firebase: ' + e.message, 'error');
+}
+
+function startListener() {
+  db.ref('queue_v2').orderByChild('checkinTime').on('value', function(snap) {
+    queueData = snap.val() || {};
+    buildPlateHistory();
+    updateNextNum();
+  });
+}
+
+function buildPlateHistory() {
+  plateHistory = {};
+  var entries = Object.values(queueData);
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    var p = (e.plate || '').toUpperCase().trim();
+    if (!p) continue;
+    if (!plateHistory[p] || (e.checkinTime||0) > (plateHistory[p].checkinTime||0)) {
+      plateHistory[p] = e;
+    }
+  }
+}
+
+function updateNextNum() {
+  if (!db) return;
+  db.ref('queue_v2_counter').once('value').then(function(s) {
+    var el = document.getElementById('next-num');
+    if (el) el.textContent = (s.val() || 0) + 1;
+  }).catch(function() {});
+}
+
+// ════════════════════════════════════════════
+// HIGHLIGHT MATCH
+// ════════════════════════════════════════════
+function highlightMatch(text, query) {
+  if (!query) return text;
+  var idx = text.toLowerCase().indexOf(query.toLowerCase());
+  if (idx < 0) return text;
+  return text.slice(0, idx)
+    + '<mark>' + text.slice(idx, idx + query.length) + '</mark>'
+    + text.slice(idx + query.length);
+}
+
+// ════════════════════════════════════════════
+// CLOSE HELPERS
+// ════════════════════════════════════════════
+function scheduleClose(dropId) {
+  closeTimers[dropId] = setTimeout(function() { closeDrop(dropId); }, 200);
+}
+function cancelClose(dropId) {
+  if (closeTimers[dropId]) { clearTimeout(closeTimers[dropId]); delete closeTimers[dropId]; }
+}
+function closeDrop(id) {
+  var el = document.getElementById(id);
+  if (el) el.classList.remove('open');
+}
+
+// ════════════════════════════════════════════
+// PLATE AUTOCOMPLETE
+// ════════════════════════════════════════════
+function onPlateInput() {
+  var el = document.getElementById('f-plate');
+  el.value = el.value.toUpperCase();
+  var val = el.value.trim();
+  clearErr('f-plate','hint-plate');
+  clearAutofillVisual();
+  plateAcIdx = -1;
+  var keys = Object.keys(plateHistory);
+  if (val) {
+    plateAcItems = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].indexOf(val) >= 0) plateAcItems.push(keys[i]);
+      if (plateAcItems.length >= 8) break;
+    }
+  } else {
+    plateAcItems = keys.slice(0, 8);
+  }
+  renderPlateDrop(val);
+}
+
+function onPlateFocus() {
+  cancelClose('plate-drop');
+  onPlateInput();
+}
+
+function renderPlateDrop(query) {
+  var dd = document.getElementById('plate-drop');
+  if (!plateAcItems.length) { dd.classList.remove('open'); return; }
+  var html = '';
+  for (var i = 0; i < plateAcItems.length; i++) {
+    var plate = plateAcItems[i];
+    var entry = plateHistory[plate];
+    var hi = highlightMatch(plate, query);
+    html += '<div class="ac-item"'
+      + ' onmousedown="cancelClose(\'plate-drop\');pickPlate(\'' + plate + '\')"'
+      + ' ontouchstart="cancelClose(\'plate-drop\')"'
+      + ' ontouchend="pickPlate(\'' + plate + '\')">'
+      + '<span class="material-symbols-outlined">local_shipping</span>'
+      + '<span>' + hi + '</span>'
+      + '<span class="ac-sub">' + (entry.driver || '') + '</span>'
+      + '</div>';
+  }
+  dd.innerHTML = html;
+  dd.classList.add('open');
+}
+
+function pickPlate(plate) {
+  document.getElementById('f-plate').value = plate;
+  closeDrop('plate-drop');
+  autoFill(plate);
+}
+
+// ════════════════════════════════════════════
+// PROVINCE AUTOCOMPLETE
+// ════════════════════════════════════════════
+function onProvinceInput() {
+  provinceAcIdx = -1;
+  var val = document.getElementById('f-province').value.trim();
+  clearErr('f-province','hint-province');
+  document.getElementById('f-province').classList.remove('autofilled');
+  if (val) {
+    provinceAcItems = [];
+    for (var i = 0; i < PROVINCES.length; i++) {
+      if (PROVINCES[i].indexOf(val) >= 0) provinceAcItems.push(PROVINCES[i]);
+    }
+  } else {
+    provinceAcItems = PROVINCES.slice(0);
+  }
+  renderProvinceDrop(val, provinceAcItems.slice(0, 10));
+}
+
+function onProvinceFocus() {
+  cancelClose('prov-drop');
+  onProvinceInput();
+}
+
+function renderProvinceDrop(query, items) {
+  var dd = document.getElementById('prov-drop');
+  if (!items.length) { dd.classList.remove('open'); return; }
+  var html = '';
+  for (var i = 0; i < items.length; i++) {
+    var p  = items[i];
+    var hi = highlightMatch(p, query);
+    html += '<div class="ac-item"'
+      + ' onmousedown="cancelClose(\'prov-drop\');pickProvince(\'' + p + '\')"'
+      + ' ontouchstart="cancelClose(\'prov-drop\')"'
+      + ' ontouchend="pickProvince(\'' + p + '\')">'
+      + '<span class="material-symbols-outlined">location_on</span>'
+      + '<span>' + hi + '</span>'
+      + '</div>';
+  }
+  dd.innerHTML = html;
+  dd.classList.add('open');
+}
+
+function pickProvince(p) {
+  document.getElementById('f-province').value = p;
+  closeDrop('prov-drop');
+  clearErr('f-province','hint-province');
+}
+
+// ════════════════════════════════════════════
+// KEYBOARD NAV
+// ════════════════════════════════════════════
+function acKey(e, type) {
+  var dropId = type === 'plate' ? 'plate-drop' : 'prov-drop';
+  var dd = document.getElementById(dropId);
+  if (!dd.classList.contains('open')) return;
+  var rows = dd.querySelectorAll('.ac-item');
+  var idx  = type === 'plate' ? plateAcIdx : provinceAcIdx;
+  if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx+1, rows.length-1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx-1, 0); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (idx >= 0) { type === 'plate' ? pickPlate(plateAcItems[idx]) : pickProvince(provinceAcItems[idx]); }
+    return;
+  } else if (e.key === 'Escape') { closeDrop(dropId); return; }
+  else { return; }
+  if (type === 'plate') plateAcIdx = idx; else provinceAcIdx = idx;
+  for (var i = 0; i < rows.length; i++) {
+    rows[i].classList.toggle('hi', i === idx);
+    if (i === idx) rows[i].scrollIntoView({ block:'nearest' });
+  }
+}
+
+// ════════════════════════════════════════════
+// AUTO-FILL
+// ════════════════════════════════════════════
+function autoFill(plate) {
+  var entry = plateHistory[(plate || '').toUpperCase()];
+  if (!entry) { clearAutofillVisual(); return; }
+  var filled = [];
+  var map = [
+    { id:'f-driver',   key:'driver',   label:'คนขับ' },
+    { id:'f-company',  key:'company',  label:'บริษัท' },
+    { id:'f-province', key:'province', label:'จังหวัด' }
+  ];
+  for (var i = 0; i < map.length; i++) {
+    var f = map[i], val = entry[f.key], el = document.getElementById(f.id);
+    if (val && val !== '–' && el) {
+      el.value = val;
+      el.classList.add('autofilled');
+      filled.push(f.label);
+    }
+  }
+  if (entry.purpose) { selectPurpose(entry.purpose); filled.push('วัตถุประสงค์'); }
+  if (filled.length) {
+    document.getElementById('autofill-text').textContent = 'เติม: ' + filled.join(', ');
+    document.getElementById('autofill-banner').classList.add('show');
+    showToast('เติมข้อมูลจากประวัติ ' + plate, 'success');
+  }
+}
+
+function clearAutofill() {
+  var ids = ['f-driver','f-company','f-province'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (el) { el.value = ''; el.classList.remove('autofilled'); }
+  }
+  selectedPurpose = '';
+  document.getElementById('p-receive').classList.remove('selected');
+  document.getElementById('p-deliver').classList.remove('selected');
+  document.getElementById('autofill-banner').classList.remove('show');
+}
+
+function clearAutofillVisual() {
+  ['f-driver','f-company','f-province'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('autofilled');
+  });
+  document.getElementById('autofill-banner').classList.remove('show');
+}
+
+// ════════════════════════════════════════════
+// REGISTER
+// ════════════════════════════════════════════
+function registerTruck() {
+  var plate    = document.getElementById('f-plate').value.trim().toUpperCase();
+  var province = document.getElementById('f-province').value.trim();
+  var driver   = document.getElementById('f-driver').value.trim();
+  var company  = document.getElementById('f-company').value.trim();
+  var note     = document.getElementById('f-note').value.trim();
+
+  // Validate
+  var ok = true;
+  function chk(val, fid, hid) {
+    if (!val) {
+      document.getElementById(fid).classList.add('has-error');
+      document.getElementById(hid).classList.add('show');
+      ok = false;
+    }
+  }
+  chk(plate,    'f-plate',    'hint-plate');
+  chk(province, 'f-province', 'hint-province');
+  chk(driver,   'f-driver',   'hint-driver');
+  if (!selectedPurpose) { document.getElementById('hint-purpose').classList.add('show'); ok = false; }
+  if (!selectedArea)    { document.getElementById('hint-area').classList.add('show');    ok = false; }
+  if (!isReady) { showToast('ยังไม่ได้เชื่อมต่อ Firebase', 'error'); return; }
+  if (!ok) { showToast('กรุณากรอกข้อมูลให้ครบถ้วน', 'error'); return; }
+
+  var btn = document.getElementById('submit-btn');
+  btn.setAttribute('disabled','disabled');
+  btn.innerHTML = '<span class="material-symbols-outlined spinning">sync</span> กำลังบันทึก...';
+
+  db.ref('queue_v2_counter').once('value').then(function(snap) {
+    var queueNum = (snap.val() || 0) + 1;
+    return db.ref('queue_v2').push({
+      queueNum:    queueNum,
+      plate:       plate,
+      province:    province,
+      driver:      driver,
+      company:     company || '–',
+      purpose:     selectedPurpose,
+      area:        selectedArea,
+      note:        note || '',
+      status:      'waiting',
+      checkinTime: firebase.database.ServerValue.TIMESTAMP,
+      updatedAt:   firebase.database.ServerValue.TIMESTAMP
+    }).then(function() {
+      return db.ref('queue_v2_counter').set(queueNum);
+    }).then(function() {
+      return logActivity(
+        'checkin',
+        'คิว #' + queueNum + ' · ' + plate + ' ' + province + ' เข้าระบบ',
+        driver + ' · ' + selectedArea
+      );
+    }).then(function() {
+      showToast('ออกคิว #' + queueNum + ' ให้ ' + plate + ' สำเร็จ', 'success');
+      resetForm();
+    });
+  }).catch(function(err) {
+    showToast('Error: ' + err.message, 'error');
+  }).finally(function() {
+    btn.removeAttribute('disabled');
+    btn.innerHTML = '<span class="material-symbols-outlined">add_circle</span>ลงทะเบียน & ออกบัตรคิว';
+  });
+}
+
+function logActivity(type, message, detail) {
+  if (!db) return Promise.resolve();
+  return db.ref('logistics_hub/activity_feed').push({
+    type:      type,
+    message:   message,
+    detail:    detail || '',
+    timestamp: firebase.database.ServerValue.TIMESTAMP
+  }).catch(function() {});
+}
+
+// ════════════════════════════════════════════
+// FORM HELPERS
+// ════════════════════════════════════════════
+function selectPurpose(p) {
+  selectedPurpose = p;
+  document.getElementById('p-receive').classList.toggle('selected', p === 'receive');
+  document.getElementById('p-deliver').classList.toggle('selected', p === 'deliver');
+  document.getElementById('hint-purpose').classList.remove('show');
+}
+
+function selectArea(el) {
+  var pills = document.querySelectorAll('.area-pill');
+  for (var i = 0; i < pills.length; i++) pills[i].classList.remove('selected');
+  el.classList.add('selected');
+  selectedArea = el.dataset.area;
+  document.getElementById('hint-area').classList.remove('show');
+}
+
+function clearErr(fid, hid) {
+  var f = document.getElementById(fid);
+  var h = document.getElementById(hid);
+  if (f) f.classList.remove('has-error');
+  if (h) h.classList.remove('show');
+}
+
+function resetForm() {
+  var ids = ['f-plate','f-province','f-driver','f-company','f-note'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (el) { el.value = ''; el.classList.remove('autofilled','has-error'); }
+  }
+  ['hint-plate','hint-province','hint-driver','hint-purpose','hint-area'].forEach(function(id) {
+    var h = document.getElementById(id);
+    if (h) h.classList.remove('show');
+  });
+  selectedPurpose = ''; selectedArea = '';
+  document.querySelectorAll('.purpose-pill').forEach(function(p) { p.classList.remove('selected'); });
+  document.querySelectorAll('.area-pill').forEach(function(a) { a.classList.remove('selected'); });
+  document.getElementById('autofill-banner').classList.remove('show');
+  updateNextNum();
+  setTimeout(function() {
+    var fp = document.getElementById('f-plate');
+    if (fp) fp.focus();
+  }, 150);
+}
+
+// ════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════
+var _toastTimer;
+function showToast(msg, type) {
+  var el   = document.getElementById('toast');
+  var icon = document.getElementById('toast-icon');
+  var txt  = document.getElementById('toast-msg');
+  var icons = { success:'check_circle', error:'error', info:'info' };
+  icon.textContent = icons[type] || 'info';
+  txt.textContent  = msg;
+  el.className = 'show ' + (type || 'info');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function() { el.className = ''; }, 3500);
+}
+
+// Close dropdowns when tapping outside
+document.addEventListener('touchstart', function(e) {
+  if (!e.target.closest('#f-plate')    && !e.target.closest('#plate-drop')) closeDrop('plate-drop');
+  if (!e.target.closest('#f-province') && !e.target.closest('#prov-drop'))  closeDrop('prov-drop');
+}, { passive:true });
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#f-plate')    && !e.target.closest('#plate-drop')) closeDrop('plate-drop');
+  if (!e.target.closest('#f-province') && !e.target.closest('#prov-drop'))  closeDrop('prov-drop');
+});
+</script>
+</body>
+</html>
